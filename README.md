@@ -1,23 +1,31 @@
-🚌 Kirinyaga University Bus Tracking System
+🚌 A Bus Tracking System
 
 [![Build Status](https://github.com/JonathanMwangiMaina/bus-tracking-system/actions/workflows/maven.yml/badge.svg)](https://github.com/JonathanMwangiMaina/bus-tracking-system/actions)
 [![Deployment: Railway](https://img.shields.io/badge/Deployment-Railway-0b0d0e?logo=railway)](https://railway.com)
 
-A professional, real-time bus tracking and management solution designed for university transit systems. This project demonstrates high-concurrency handling, background simulation logic, and secure RESTful communication.
+A professional, real-time bus tracking and management solution designed for bus transit systems. This project demonstrates high-concurrency handling, background simulation logic, and secure RESTful communication.
 
 ## 🌟 Key Features
-- **Embedded Jetty Engine:** Uses Jetty 11 (Jakarta Servlet 5.0) for high-performance request handling.
-- **Real-Time GPS Simulation:** A background `ScheduledExecutorService` simulates bus movement using jitter algorithms.
-- **SQLite Persistence:** A self-initializing database layer that manages bus coordinates, passenger counts, and user roles.
-- **JWT Authentication:** Secure login system for students and admins using JSON Web Tokens.
-- **Interactive Dashboard:** Real-time map visualization using **Leaflet.js** and OpenStreetMap.
+- **Embedded Jetty 11 Engine:** High-performance Jakarta Servlet 5.0 request handling with graceful shutdown.
+- **Real-Time GPS Ingestion:** `POST /api/v1/buses/{busId}/location` endpoint for driver GPS telemetry with accuracy, speed, heading.
+- **WebSocket Live Streaming:** `/ws/v1/buses` with per-bus subscriptions, eliminating 2-second polling.
+- **SQLite Production-Ready:** WAL mode, schema migrations (v1–v4), UTC timestamps, indexes on `bus_id`, `recorded_at`, foreign keys.
+- **Hardened Authentication & RBAC:** BCrypt (cost 12), JWT with env-based secret (256-bit HS256), roles `STUDENT`, `DRIVER`, `ADMIN`, driver-bus binding.
+- **Standardized REST API:** `/api/v1/*` with DTOs, structured JSON errors (`{"error","message","timestamp"}`), proper HTTP status codes.
+- **Health Probes:** `/live` (liveness), `/ready` (readiness + DB write check) for Kubernetes/Docker.
+- **Production Deployment Artifacts:** Multi-stage `Dockerfile` (eclipse-temurin:17-jre-alpine), `docker-compose.yml`, non-root user, HEALTHCHECK.
+- **Interactive Dashboard:** Real-time map visualization using Leaflet.js and OpenStreetMap.
 
-## 🏗️ Architecture (98% Readiness Threshold)
+## 🏗️ Architecture
 The system follows a strict **Layered Architecture** to ensure maintainability:
-- **`api/`**: Jakarta Servlets (`BusServlet`, `AuthServlet`) handling REST logic and JSON responses via Jackson.
-- **`service/`**: Business logic including the `GPSDataSimulator` for real-time coordinate updates.
-- **`util/`**: Infrastructure tools including `DatabaseManager` (SQLite) and `JwtUtil` (Security).
-- **`model/`**: POJO classes (`Bus`, `Student`) representing the system data entities.
+- **`api/`**: Jakarta Servlets (`BusServlet`, `AuthServlet`, `HealthCheckServlet`) handling REST logic, WebSocket endpoint, and JSON responses via Jackson.
+- **`api/filter/`**: `AuthFilter` enforcing RBAC on `/api/v1/*`.
+- **`api/websocket/`**: `BusWebSocketEndpoint` for real-time broadcasting.
+- **`service/`**: Business logic including `GPSDataSimulator` (optional, env-gated).
+- **`util/`**: Infrastructure tools including `DatabaseManager` (SQLite, WAL, migrations) and `JwtUtil` (JWT, env-secret, role claims).
+- **`dto/`**: API request/response records (decoupled from DB models).
+- **`model/`**: POJO classes (`Bus`, `BusStop`, `Route`, `Schedule`) representing system data entities.
+- **`config/`**: `RouteConfigLoader` for JSON-based route configuration.
 
 ## 🚀 Getting Started
 
@@ -30,36 +38,88 @@ The system follows a strict **Layered Architecture** to ensure maintainability:
    ```bash
    git clone https://github.com/JonathanMwangiMaina/bus-tracking-system.git
    ```
-2. Package the application (Uber-JAR):
+2. Configure environment (copy `.env.example` to `.env` and edit):
    ```bash
-   mvn clean package
+   cp .env.example .env
+   # Set JWT_SECRET (required in prod), ADMIN_INIT_PASSWORD, etc.
    ```
-3. Run the JAR:
+3. Package the application (Uber-JAR):
+   ```bash
+   mvn clean package -DskipTests
+   ```
+4. Run the JAR:
    ```bash
    java -jar target/bus-tracking-system-1.0.0-SNAPSHOT.jar
    ```
+   Server starts on `PORT` (default 8080). Health: `GET /live`, `GET /ready`.
+
+### Docker
+```bash
+docker compose up --build
+```
+Uses `docker-compose.yml` with volume `bus_data:/app/data`.
+
+## 🔐 Environment Variables
+| Variable | Default | Required | Description |
+|----------|---------|----------|-------------|
+| `PORT` | `8080` | No | HTTP server port |
+| `DB_PATH` | `data/bus_tracking.db` | No | SQLite file path (parent dirs auto-created) |
+| `JWT_SECRET` | — | **Yes (prod)** | Base64 or raw string ≥32 bytes; dev fallback if `ENV=dev` |
+| `ENV` | `prod` | No | `dev` enables ephemeral JWT key & short secret warning |
+| `ENABLE_SIMULATOR` | `false` | No | Set `true` to enable 2s GPS jitter simulator |
+| `ADMIN_INIT_PASSWORD` | — | No | Seeds `admin`/`ADMIN` user on first run if set |
+
+## 📡 API Contract (Android-Ready)
+
+**Base:** `https://<host>/api/v1`  
+**Auth:** `Authorization: Bearer <jwt>`
+
+| Method | Endpoint | Roles | Request | Response |
+|--------|----------|-------|---------|----------|
+| `POST` | `/login` | Public | `{"username","password"}` | `{token, user:{id,username,role,assignedBusId}}` |
+| `POST` | `/register` | Public | `{"username","password","role","assignedBusId?"}` | Same as login (201) |
+| `GET` | `/buses` | All | — | `[BusResponse]` |
+| `GET` | `/buses/{busId}` | All | — | `BusResponse` |
+| `GET` | `/buses/{busId}/location` | All | — | `BusLocationResponse` |
+| `GET` | `/buses/{busId}/locations?limit=100` | All | — | `[BusLocationResponse]` |
+| `GET` | `/buses/{busId}/passengers` | All | — | `{busId,passengers,capacity,occupancyPercent}` |
+| `POST` | `/buses/{busId}/location` | **DRIVER (own), ADMIN** | `BusLocationRequest` | `BusLocationResponse` (201) |
+| `POST` | `/buses/{busId}/passengers` | **DRIVER (own), ADMIN** | `{"delta":±1}` | Passenger info |
+| `PUT` | `/buses/{busId}` | ADMIN | Partial bus update | Updated `BusResponse` |
+| `DELETE` | `/buses/{busId}` | ADMIN | — | 204 |
+| `GET` | `/routes` | All | — | `[RouteResponse]` |
+| `GET` | `/live` | Public | — | Liveness probe |
+| `GET` | `/ready` | Public | — | Readiness probe |
+
+**WebSocket:** `ws://<host>/ws/v1/buses?token=<jwt>&busId=BUS-001`  
+Server pushes `BusLocationResponse` JSON. Client sends `{"action":"subscribe","busId":"..."}`.
+
+**Error Format (4xx/5xx):**
+```json
+{"error":"INVALID_CREDENTIALS","message":"Invalid username or password","timestamp":"2026-12-06T12:00:00Z"}
+```
 
 ## ☁️ Production Deployment
-The project is optimized for deployment on **Railway** using a persistent storage model:
+Optimized for **Railway** / Kubernetes / Docker:
+1. **Persistent Volume:** Mount at `/app/data` (SQLite at `DB_PATH`).
+2. **Env Vars:** Set `JWT_SECRET` (32+ bytes), `ADMIN_INIT_PASSWORD`, `PORT`.
+3. **Health Checks:** Container HEALTHCHECK hits `/ready`; k8s probes use `/live` + `/ready`.
+4. **Graceful Shutdown:** Jetty `setStopAtShutdown(true)`, 10s stop timeout, simulator cleanup.
 
-1. **Persistent Volume:** A volume named `bus-tracking-data` must be mounted at `/app/data`.
-2. **Database:** The SQLite file is automatically initialized at `/app/data/bus_tracking.db`.
-3. **Networking:** The system respects the `PORT` environment variable for cloud routing.
-4. **Build:** Automated via the included `Procfile` and Maven Shade plugin.
+## 🧹 Branch History Cleanup
+This `main` branch contains a complete production refactor (commit `85c29b1`). The following legacy patch/feature branches are **superseded** and can be deleted:
+- `JonathanMwangiMaina-patch-1` through `patch-12`
+- `circleci-project-setup`
+- `railway/code-change-O7R4wh`
+- Old `master` (renamed to `main`)
 
-## 📊 API Summary
-| Method | Endpoint | Description |
-| :--- | :--- | :--- |
-| `POST` | `/api/login` | Authenticate users and receive JWT |
-| `GET` | `/api/buses` | Retrieve live bus locations and passenger data |
-| `POST` | `/api/buses` | Increment/Decrement passenger count (Admin only) |
+All changes are consolidated here; no history from those branches is required.
 
 ## 👨‍💻 Author
 **Jonathan Mwangi Maina**  
-  
 [GitHub Profile](https://github.com/JonathanMwangiMaina)
 
 ---
 
-### **Final Project Status:**
-By using this `README` and matching your Railway `PORT` variable to your Java code, your project is now at **98% completion**. The remaining 2% is simply clicking "Deploy"!
+### **Project Status:**
+Production-ready backend for native Android client (Kotlin/Jetpack Compose/Retrofit/OkHttp). Deploy via Docker or Railway.
