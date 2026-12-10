@@ -6,9 +6,9 @@
 A professional, real-time bus tracking and management solution designed for bus transit systems. This project demonstrates high-concurrency handling, background simulation logic, and secure RESTful communication.
 
 ## 🌟 Key Features
-- **Embedded Jetty 11 Engine:** High-performance Jakarta Servlet 5.0 request handling with graceful shutdown.
+- **Embedded Jetty 11 Engine:** High-performance Jakarta Servlet 6.0 request handling with graceful shutdown.
 - **Real-Time GPS Ingestion:** `POST /api/v1/buses/{busId}/location` endpoint for driver GPS telemetry with accuracy, speed, heading.
-- **WebSocket Live Streaming:** `/ws/v1/buses` with per-bus subscriptions, eliminating 2-second polling.
+- **Server-Sent Events (SSE) Live Streaming:** `/api/v1/buses/stream` — HTTP/2 native, proxy/firewall friendly, auto-reconnect, no WebSocket complexity.
 - **SQLite Production-Ready:** WAL mode, schema migrations (v1–v4), UTC timestamps, indexes on `bus_id`, `recorded_at`, foreign keys.
 - **Hardened Authentication & RBAC:** BCrypt (cost 12), JWT with env-based secret (256-bit HS256), roles `STUDENT`, `DRIVER`, `ADMIN`, driver-bus binding.
 - **Standardized REST API:** `/api/v1/*` with DTOs, structured JSON errors (`{"error","message","timestamp"}`), proper HTTP status codes.
@@ -18,9 +18,8 @@ A professional, real-time bus tracking and management solution designed for bus 
 
 ## 🏗️ Architecture
 The system follows a strict **Layered Architecture** to ensure maintainability:
-- **`api/`**: Jakarta Servlets (`BusServlet`, `AuthServlet`, `HealthCheckServlet`) handling REST logic, WebSocket endpoint, and JSON responses via Jackson.
+- **`api/`**: Jakarta Servlets (`BusServlet`, `AuthServlet`, `HealthCheckServlet`) handling REST logic, SSE endpoint, and JSON responses via Jackson.
 - **`api/filter/`**: `AuthFilter` enforcing RBAC on `/api/v1/*`.
-- **`api/websocket/`**: `BusWebSocketEndpoint` for real-time broadcasting.
 - **`service/`**: Business logic including `GPSDataSimulator` (optional, env-gated).
 - **`util/`**: Infrastructure tools including `DatabaseManager` (SQLite, WAL, migrations) and `JwtUtil` (JWT, env-secret, role claims).
 - **`dto/`**: API request/response records (decoupled from DB models).
@@ -91,8 +90,9 @@ Uses `docker-compose.yml` with volume `bus_data:/app/data`.
 | `GET` | `/live` | Public | — | Liveness probe |
 | `GET` | `/ready` | Public | — | Readiness probe |
 
-**WebSocket:** `ws://<host>/ws/v1/buses?token=<jwt>&busId=BUS-001`  
-Server pushes `BusLocationResponse` JSON. Client sends `{"action":"subscribe","busId":"..."}`.
+**Server-Sent Events (SSE):** `GET /api/v1/buses/stream?token=<jwt>&busId=BUS-001`  
+Server pushes `BusLocationResponse` JSON as SSE events (`event: location`, `event: heartbeat`).  
+Auto-reconnect, works through all proxies/firewalls, HTTP/2 native.
 
 **Error Format (4xx/5xx):**
 ```json
@@ -107,7 +107,7 @@ Optimized for **Railway** / Kubernetes / Docker:
 4. **Graceful Shutdown:** Jetty `setStopAtShutdown(true)`, 10s stop timeout, simulator cleanup.
 
 ## 🧹 Branch History Cleanup
-This `main` branch contains a complete production refactor (commit `85c29b1`). The following legacy patch/feature branches are **superseded** and can be deleted:
+This `main` branch contains a complete production refactor. The following legacy patch/feature branches are **superseded** and can be deleted:
 - `JonathanMwangiMaina-patch-1` through `patch-12`
 - `circleci-project-setup`
 - `railway/code-change-O7R4wh`
