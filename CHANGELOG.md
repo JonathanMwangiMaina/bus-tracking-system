@@ -41,12 +41,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Dependency Resolution** — All Maven Central artifacts verified and available
 - **Build Warnings** — Only unchecked conversion warning remains (non-critical)
 - **Graceful Shutdown** — Proper Jetty stop hook with simulator cleanup
+- **Docker Build** — Multi-stage Dockerfile using pre-built JAR (avoids Maven network issues in CI)
+
+### Deployed
+- **Docker Container** — `bus-tracking-system` running healthy on port 8080
+- **Health Checks** — `/ready` (DB writable) and `/live` (liveness) passing
+- **SSE Verified** — Real-time streaming endpoint `/api/v1/buses/stream` active
+- **API Tested** — Auth, buses list, GPS ingestion endpoints functional
 
 ### Security
 - **JWT Secret** — Fails fast in production if `JWT_SECRET` not set (min 32 bytes)
 - **BCrypt Cost** — 12 rounds for password hashing
 - **RBAC Enforcement** — AuthFilter on all `/api/v1/*` endpoints
 - **Driver-Bus Binding** — Drivers can only access their assigned bus
+
+## [1.0.1] - 2026-12-11
+
+### Added
+- **Docker Deployment Verified** — Multi-stage build, non-root user, HEALTHCHECK, volume persistence
+- **Container Health** — `docker compose up -d` → healthy status confirmed
+- **Android Integration Ready** — Backend API contract documented for Kotlin/Retrofit/EventSource
+
+### Changed
+- **Dockerfile Optimization** — Copy pre-built JAR instead of building in container (faster, reliable)
+- **README Status** — Updated with verified endpoint status and Android integration next steps
 
 ## [0.9.0] - 2026-12-06
 

@@ -121,5 +121,14 @@ All changes are consolidated here; no history from those branches is required.
 
 ---
 
-### **Project Status:**
-Production-ready backend for native Android client (Kotlin/Jetpack Compose/Retrofit/OkHttp). Deploy via Docker or Railway.
+### Project Status:
+Production-ready backend for native Android client (Kotlin/Jetpack Compose/Retrofit/OkHttp). 
+
+**Backend Status:** ✅ **Running in Docker** — Container healthy, all endpoints verified:
+- `GET /ready` → 200 OK (DB writable)
+- `GET /live` → 200 OK (liveness)  
+- `POST /api/v1/login` → JWT issued
+- `GET /api/v1/buses` → Auth-protected
+- `GET /api/v1/buses/stream` → SSE streaming active
+
+**Next:** Android client integration (Kotlin/Retrofit/SSE)
