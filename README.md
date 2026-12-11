@@ -1,8 +1,5 @@
 🚌 A Bus Tracking System
 
-[![Build Status](https://github.com/JonathanMwangiMaina/bus-tracking-system/actions/workflows/maven.yml/badge.svg)](https://github.com/JonathanMwangiMaina/bus-tracking-system/actions)
-[![Deployment: Railway](https://img.shields.io/badge/Deployment-Railway-0b0d0e?logo=railway)](https://railway.com)
-
 A professional, real-time bus tracking and management solution designed for bus transit systems. This project demonstrates high-concurrency handling, background simulation logic, and secure RESTful communication.
 
 ## 🌟 Key Features
@@ -82,8 +79,8 @@ Uses `docker-compose.yml` with volume `bus_data:/app/data`.
 | `GET` | `/buses/{busId}/location` | All | — | `BusLocationResponse` |
 | `GET` | `/buses/{busId}/locations?limit=100` | All | — | `[BusLocationResponse]` |
 | `GET` | `/buses/{busId}/passengers` | All | — | `{busId,passengers,capacity,occupancyPercent}` |
-| `POST` | `/buses/{busId}/location` | **DRIVER (own), ADMIN** | `BusLocationRequest` | `BusLocationResponse` (201) |
-| `POST` | `/buses/{busId}/passengers` | **DRIVER (own), ADMIN** | `{"delta":±1}` | Passenger info |
+| `POST` | `/buses/{busId}/location` | DRIVER (own), ADMIN | `BusLocationRequest` | `BusLocationResponse` (201) |
+| `POST` | `/buses/{busId}/passengers` | DRIVER (own), ADMIN | `{"delta":±1}` | Passenger info |
 | `PUT` | `/buses/{busId}` | ADMIN | Partial bus update | Updated `BusResponse` |
 | `DELETE` | `/buses/{busId}` | ADMIN | — | 204 |
 | `GET` | `/routes` | All | — | `[RouteResponse]` |
@@ -100,20 +97,12 @@ Auto-reconnect, works through all proxies/firewalls, HTTP/2 native.
 ```
 
 ## ☁️ Production Deployment
-Optimized for **Railway** / Kubernetes / Docker:
+Optimized for Docker:
 1. **Persistent Volume:** Mount at `/app/data` (SQLite at `DB_PATH`).
 2. **Env Vars:** Set `JWT_SECRET` (32+ bytes), `ADMIN_INIT_PASSWORD`, `PORT`.
 3. **Health Checks:** Container HEALTHCHECK hits `/ready`; k8s probes use `/live` + `/ready`.
 4. **Graceful Shutdown:** Jetty `setStopAtShutdown(true)`, 10s stop timeout, simulator cleanup.
 
-## 🧹 Branch History Cleanup
-This `main` branch contains a complete production refactor. The following legacy patch/feature branches are **superseded** and can be deleted:
-- `JonathanMwangiMaina-patch-1` through `patch-12`
-- `circleci-project-setup`
-- `railway/code-change-O7R4wh`
-- Old `master` (renamed to `main`)
-
-All changes are consolidated here; no history from those branches is required.
 
 ## 👨‍💻 Author
 **Jonathan Mwangi Maina**  
