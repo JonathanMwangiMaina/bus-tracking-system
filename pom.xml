@@ -8,7 +8,7 @@
     <!-- Project Metadata -->
     <groupId>com.kirinyaga</groupId>
     <artifactId>bus-tracking-system</artifactId>
-    <version>1.0.0-SNAPSHOT</version>
+    <version>1.0.0</version>
     <packaging>jar</packaging>
 
     <name>Bus Tracking System</name>
@@ -318,20 +318,8 @@
             <id>release</id>
             <build>
                 <plugins>
-                    <plugin>
-                        <groupId>org.apache.maven.plugins</groupId>
-                        <artifactId>maven-gpg-plugin</artifactId>
-                        <version>3.1.0</version>
-                        <executions>
-                            <execution>
-                                <id>sign-artifacts</id>
-                                <phase>verify</phase>
-                                <goals>
-                                    <goal>sign</goal>
-                                </goals>
-                            </execution>
-                        </executions>
-                    </plugin>
+                    <!-- GPG signing removed - not required for GitHub Packages -->
+                    <!-- Add release-specific configurations here if needed -->
                 </plugins>
             </build>
         </profile>
